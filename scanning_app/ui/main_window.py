@@ -41,7 +41,6 @@ class MainWindow(QMainWindow):
         self.setGeometry(WINDOW_X, WINDOW_Y, WINDOW_WIDTH, WINDOW_HEIGHT)
 
         self.controller = AppController()
-        self._heatmap_initialized = False
         self._scan_finalized = False
         self._collected_scan_points = []
 
@@ -119,7 +118,6 @@ class MainWindow(QMainWindow):
         self._on_disconnect_motors()
         self.camera_widget.clear_roi()
         self.camera_widget.set_image(None)
-        self._heatmap_initialized = False
         self._scan_finalized = False
         self._collected_scan_points = []
         self.controller.current_scan = None 
@@ -209,7 +207,6 @@ class MainWindow(QMainWindow):
 
         planned_points = worker.generate_planned_points()
         self.heatmap_widget.initialize_grid(planned_points)
-        self._heatmap_initialized = True
 
         self.sidebar.set_scan_running(True)
 
@@ -344,25 +341,31 @@ class MainWindow(QMainWindow):
 
             self.camera_widget.set_image(image)
 
+        points_by_xy = {}
+        for x, y, wn, inten in scan.spectra_rows:
+            key = (x, y)
+            bucket = points_by_xy.setdefault(
+                key,
+                {"x": x, "y": y, "wavenumber": [], "intensity": []},
+            )
+            bucket["wavenumber"].append(wn)
+            bucket["intensity"].append(inten)
+
         points = []
-        grouped = scan.spectra_df.groupby(["x", "y"])
-
-        for (x, y), group in grouped:
-            if group.empty:
-                continue
-
+        for data in points_by_xy.values():
             points.append(
                 type(
                     "P",
                     (),
                     {
-                        "x": float(x),
-                        "y": float(y),
-                        "raman_shifts": group["wavenumber_cm1"].values,
-                        "intensities": group["intensity"].values,
+                        "x": float(data["x"]),
+                        "y": float(data["y"]),
+                        "raman_shifts": np.array(data["wavenumber"]),
+                        "intensities": np.array(data["intensity"]),
                     },
                 )
             )
+
 
         roi = scan.scan_meta.get("roi")
         step_x = scan.scan_meta["step_size_x"]

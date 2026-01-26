@@ -5,8 +5,7 @@ from datetime import datetime
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
-
+import csv
 
 class Raman2DScanWriter:
     def write(
@@ -15,7 +14,7 @@ class Raman2DScanWriter:
         scan_meta: dict,
         spectrometer_meta: dict,
         heatmap_bounds: tuple[float, float],
-        spectra_df: pd.DataFrame,
+        spectra_rows,
         heatmap_grid: np.ndarray,
         heatmap_png: bytes | None = None,
         camera_png: bytes | None = None,
@@ -41,13 +40,13 @@ class Raman2DScanWriter:
             zf.writestr("info.json", json.dumps(info, indent=2))
             zf.writestr(
                 "spectra.csv",
-                self._dataframe_to_csv_bytes(spectra_df),
+                self._rows_to_csv_bytes(spectra_rows, ["x","y","wavenumber_cm1","intensity"]),
             )
 
-            heatmap_df = self._heatmap_to_dataframe(heatmap_grid)
+            heatmap_rows = self._heatmap_to_rows(heatmap_grid)
             zf.writestr(
                 f"heatmap_{left}_{right}.csv",
-                self._dataframe_to_csv_bytes(heatmap_df),
+                self._rows_to_csv_bytes(heatmap_rows, ["x_index","y_index","integrated_intensity"]),
             )
 
             if heatmap_png is not None:
@@ -63,20 +62,17 @@ class Raman2DScanWriter:
                 zf.writestr("camera_overview.png", camera_png)
 
     @staticmethod
-    def _dataframe_to_csv_bytes(df: pd.DataFrame) -> bytes:
+    def _rows_to_csv_bytes(rows, header) -> bytes:
         buffer = io.StringIO()
-        df.to_csv(buffer, index=False)
+        w = csv.writer(buffer)
+        w.writerow(header)
+        w.writerows(rows)
         return buffer.getvalue().encode("utf-8")
 
     @staticmethod
-    def _heatmap_to_dataframe(grid: np.ndarray) -> pd.DataFrame:
-        height, width = grid.shape
-        return pd.DataFrame(
-            {
-                "x_index": x,
-                "y_index": y,
-                "integrated_intensity": float(grid[y, x]),
-            }
-            for y in range(height)
-            for x in range(width)
-        )
+    def _heatmap_to_rows(grid):
+        rows = []
+        for y in range(grid.shape[0]):
+            for x in range(grid.shape[1]):
+                rows.append((x, y, float(grid[y, x])))
+        return rows

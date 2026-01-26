@@ -6,7 +6,7 @@ class ScanResult:
     scan_meta: object
     spectrometer_meta: object
     heatmap_bounds: object
-    spectra_df: object
+    spectra_rows: list[tuple[float, float, float, float]]
     heatmap_grid: object
     heatmap_png: bytes
     camera_overview_png: bytes

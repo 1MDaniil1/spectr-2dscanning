@@ -1,12 +1,11 @@
-import json
-import zipfile
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
-
+import csv
+import io
+import json
+import zipfile
 from controllers.scan_result import ScanResult
-
 
 class Raman2DScanReader:
     def read(self, path: Path) -> ScanResult:
@@ -14,7 +13,18 @@ class Raman2DScanReader:
 
         with zipfile.ZipFile(path, "r") as zf:
             info = json.loads(zf.read("info.json"))
-            spectra_df = pd.read_csv(zf.open("spectra.csv"))
+
+            with io.TextIOWrapper(zf.open("spectra.csv"), encoding="utf-8") as f:
+                reader = csv.DictReader(f)
+                spectra_rows = [
+                    (
+                        float(row["x"]),
+                        float(row["y"]),
+                        float(row["wavenumber_cm1"]),
+                        float(row["intensity"]),
+                    )
+                    for row in reader
+                ]
 
             heatmap_csv = next(
                 name
@@ -22,21 +32,30 @@ class Raman2DScanReader:
                 if name.startswith("heatmap_") and name.endswith(".csv")
             )
 
-            heatmap_df = pd.read_csv(zf.open(heatmap_csv))
+            with io.TextIOWrapper(zf.open(heatmap_csv), encoding="utf-8") as f:
+                reader = csv.DictReader(f)
+                heatmap_rows = [
+                    (
+                        int(row["x_index"]),
+                        int(row["y_index"]),
+                        float(row["integrated_intensity"]),
+                    )
+                    for row in reader
+                ]
+
+            if heatmap_rows:
+                width = max(r[0] for r in heatmap_rows) + 1
+                height = max(r[1] for r in heatmap_rows) + 1
+                heatmap_grid = np.full((height, width), np.nan)
+                for x_idx, y_idx, val in heatmap_rows:
+                    heatmap_grid[y_idx, x_idx] = val
+            else:
+                heatmap_grid = np.full((0, 0), np.nan)
 
             heatmap_bounds = (
                 info["heatmap"]["left_bound_cm1"],
                 info["heatmap"]["right_bound_cm1"],
             )
-
-            width = heatmap_df["x_index"].max() + 1
-            height = heatmap_df["y_index"].max() + 1
-
-            heatmap_grid = np.full((height, width), np.nan)
-            for _, row in heatmap_df.iterrows():
-                heatmap_grid[int(row.y_index), int(row.x_index)] = (
-                    row.integrated_intensity
-                )
 
             heatmap_png_name = f"heatmap_{heatmap_bounds[0]}_{heatmap_bounds[1]}.png"
             heatmap_png = (
@@ -58,7 +77,7 @@ class Raman2DScanReader:
             scan_meta=info["scan"],
             spectrometer_meta=info["spectrometer"],
             heatmap_bounds=heatmap_bounds,
-            spectra_df=spectra_df,
+            spectra_rows=spectra_rows,
             heatmap_grid=heatmap_grid,
             heatmap_png=heatmap_png,
             camera_overview_png=camera_overview_png,

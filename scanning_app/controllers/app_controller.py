@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 
 from controllers.scan_result import ScanResult
 from devices.device_factory import DeviceFactory
@@ -110,16 +109,8 @@ class AppController:
         rows = []
         for point in scan_points:
             for wn, inten in zip(point.raman_shifts, point.intensities):
-                rows.append(
-                    {
-                        "x": float(point.x),
-                        "y": float(point.y),
-                        "wavenumber_cm1": float(wn),
-                        "intensity": float(inten),
-                    }
-                )
+                rows.append((float(point.x), float(point.y), float(wn), float(inten)))
 
-        spectra_df = pd.DataFrame(rows)
 
         scan_meta = {
             "num_points": len(scan_points),
@@ -148,7 +139,7 @@ class AppController:
             scan_meta=scan_meta,
             spectrometer_meta=spectrometer_meta,
             heatmap_bounds=heatmap_bounds,
-            spectra_df=spectra_df,
+            spectra_rows=rows,
             heatmap_grid=heatmap_grid,
             heatmap_png=self.heatmap_png_bytes,
             camera_overview_png=self.camera_overview_png,
@@ -195,7 +186,7 @@ class AppController:
             scan_meta=self.current_scan.scan_meta,
             spectrometer_meta=self.current_scan.spectrometer_meta,
             heatmap_bounds=self.current_scan.heatmap_bounds,
-            spectra_df=self.current_scan.spectra_df,
+            spectra_rows=self.current_scan.spectra_rows,
             heatmap_grid=self.current_scan.heatmap_grid,
             heatmap_png=self.current_scan.heatmap_png,
             camera_png=self.current_scan.camera_png,

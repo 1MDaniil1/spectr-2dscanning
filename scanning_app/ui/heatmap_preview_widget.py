@@ -103,6 +103,9 @@ class HeatmapPreviewWidget(QWidget):
 
         self._has_2d_heatmap = True
 
+        self.x_idxs = {round(x, 6) : i for i, x in enumerate(self._xs)}
+        self.y_idxs = {round(y, 6) : i for i, y in enumerate(self._ys)}
+
     def populate_from_points(self, points, raman_min, raman_max):
         self._source_points = list(points)
 
@@ -117,11 +120,13 @@ class HeatmapPreviewWidget(QWidget):
 
         xs = np.asarray(self._xs)
         ys = np.asarray(self._ys)
-
+        
         for point in points:
-            x_idx = int(np.argmin(np.abs(xs - point.x)))
-            y_idx = int(np.argmin(np.abs(ys - point.y)))
-
+            x_idx = self.x_idxs.get(round(point.x, 6))
+            y_idx = self.y_idxs.get(round(point.y, 6))
+            if x_idx is None or y_idx is None:
+                x_idx = int(np.argmin(np.abs(xs - point.x)))
+                y_idx = int(np.argmin(np.abs(ys - point.y)))
             mask = (point.raman_shifts >= raman_min) & (point.raman_shifts <= raman_max)
 
             value = float(point.intensities[mask].sum())
@@ -135,7 +140,7 @@ class HeatmapPreviewWidget(QWidget):
             self._im.set_clim(float(finite.min()), float(finite.max()))
 
         self._update_title()
-        self.canvas.draw()
+        self.canvas.draw_idle()
 
     def set_raman_range(self, rmin, rmax):
         self._raman_min = rmin
@@ -183,7 +188,7 @@ class HeatmapPreviewWidget(QWidget):
 
     def _remove_colorbar(self):
         if self._colorbar:
-            try:
+            try: 
                 self._colorbar.ax.remove()
             except Exception:
                 pass
@@ -209,3 +214,4 @@ class HeatmapPreviewWidget(QWidget):
         self._z = None
         self._grid_points = None
         self._im = None
+
