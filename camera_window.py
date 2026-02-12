@@ -26,6 +26,7 @@ class CameraWindow(QtWidgets.QMainWindow):
 
         self.state = self.STATE_DISCONNECTED
         self.is_connected = False
+        self._live_paused = False
         self.latest_frame: Optional[QtGui.QImage] = None
 
         self.timer = QtCore.QTimer(self)
@@ -94,27 +95,33 @@ class CameraWindow(QtWidgets.QMainWindow):
 
         if state == self.STATE_STREAMING:
             self.is_connected = True
+            self._live_paused = False
             self._set_toggle_checked(True)
             self.toggle_btn.setText("OFF")
             self.single_frame_btn.setEnabled(True)
+            self.single_frame_btn.setText("Single Frame")
             self.auto_exposure_check.setEnabled(True)
             self.exposure_spin.setEnabled(not self.auto_exposure_check.isChecked())
             if not message:
                 message = "Streaming"
         elif state == self.STATE_ERROR:
             self.is_connected = False
+            self._live_paused = False
             self._set_toggle_checked(False)
             self.toggle_btn.setText("ON")
             self.single_frame_btn.setEnabled(False)
+            self.single_frame_btn.setText("Single Frame")
             self.auto_exposure_check.setEnabled(False)
             self.exposure_spin.setEnabled(False)
             if not message:
                 message = "Error"
         else:
             self.is_connected = False
+            self._live_paused = False
             self._set_toggle_checked(False)
             self.toggle_btn.setText("ON")
             self.single_frame_btn.setEnabled(False)
+            self.single_frame_btn.setText("Single Frame")
             self.auto_exposure_check.setEnabled(False)
             self.exposure_spin.setEnabled(False)
             if not message:
@@ -259,6 +266,13 @@ class CameraWindow(QtWidgets.QMainWindow):
             self.status_label.setText("Camera is not connected")
             return
 
+        if self._live_paused:
+            self.timer.start()
+            self._live_paused = False
+            self.single_frame_btn.setText("Single Frame")
+            self.status_label.setText("Streaming")
+            return
+
         frame: Optional[QtGui.QImage] = None
         grab_fn = getattr(self.session, "grab_single_frame", None)
         if callable(grab_fn):
@@ -278,9 +292,12 @@ class CameraWindow(QtWidgets.QMainWindow):
             self._handle_error(TypeError("single frame must be QImage"))
             return
 
+        self.timer.stop()
+        self._live_paused = True
+        self.single_frame_btn.setText("Resume Live")
         self.latest_frame = frame.copy()
         self.frame_updated.emit(self.latest_frame)
-        self.status_label.setText("Single frame captured")
+        self.status_label.setText("Single frame captured (paused)")
 
     def _handle_error(self, exc: Exception) -> None:
         message = str(exc).strip() or exc.__class__.__name__
