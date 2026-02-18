@@ -2,7 +2,7 @@ import sys
 
 from PyQt6.QtWidgets import QApplication
 
-from camera import WidgetLiveImage
+from ui.main_window import WidgetLiveImage
 
 
 def main() -> int:
